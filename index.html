@@ -63,12 +63,14 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.2rem;
+            font-size: 1.3rem;
             font-weight: bold;
             user-select: none;
             cursor: pointer;
             border-radius: 4px;
             transition: background 0.2s;
+            /* Starker Kontrast-Schatten, damit Symbole auf Pastellfarben perfekt lesbar sind */
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7), 0 0 2px rgba(0, 0, 0, 0.5);
         }
         .status {
             margin-bottom: 5px;
@@ -112,9 +114,20 @@
     <div id="status" class="status">Generiere logisches Rätsel...</div>
 
     <script>
+        // Weichere Pastellfarben für die Regionen
         const COLORS = [
-            '#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', 
-            '#ec4899', '#06b6d4', '#84cc16', '#f97316', '#6366f1', '#14b8a6', '#eab308'
+            '#fca5a5', // Soft Rose
+            '#93c5fd', // Soft Blue
+            '#86efac', // Soft Green
+            '#fde047', // Soft Yellow
+            '#c4b5fd', // Soft Purple
+            '#f472b6', // Soft Pink
+            '#67e8f9', // Soft Cyan
+            '#bef264', // Soft Lime
+            '#fdba74', // Soft Orange
+            '#a5b4fc', // Soft Indigo
+            '#5eead4', // Soft Teal
+            '#facc15'  // Soft Amber
         ];
 
         let size = 10;
@@ -170,7 +183,6 @@
                 });
 
                 while(queue.length > 0) {
-                    // Erhöhte Verwinklung je nach Schwierigkeitsgrad
                     let randomChance = diff === 'easy' ? 0.1 : (diff === 'medium' ? 0.4 : 0.75);
                     let index = Math.random() < randomChance ? Math.floor(Math.random() * queue.length) : 0;
                     let curr = queue.splice(index, 1)[0];
@@ -180,7 +192,6 @@
                         {r: curr.r, c: curr.c - 1}, {r: curr.r, c: curr.c + 1}
                     ];
 
-                    // Bei schwererem Modus deutlich mehr diagonale und chaotische Ausbreitung für knifflige Schnittpunkte
                     if(diff !== 'easy' && Math.random() > (diff === 'hard' ? 0.2 : 0.5)) {
                         neighbors.push(
                             {r: curr.r - 1, c: curr.c - 1}, {r: curr.r - 1, c: curr.c + 1},
