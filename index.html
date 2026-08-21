@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" translate="no" class="notranslate">
 <head>
     <meta charset="UTF-8">
+    <meta name="google" content="notranslate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Queenzle Mobile</title>
     <style>
@@ -130,7 +131,6 @@
         let dragTargetState = null;
         let lastTouchedCell = null;
         
-        // Variablen für die Doppelklick-Erkennung
         let lastTapTime = 0;
         let lastTapCellKey = null;
 
@@ -321,14 +321,12 @@
             const cellKey = `${r},${c}`;
             const currentTime = new Date().getTime();
 
-            // Doppelklick-Erkennung innerhalb von 300ms auf dasselbe Feld
             if (cellKey === lastTapCellKey && (currentTime - lastTapTime) < 300) {
-                // Doppelklick erkannt -> Krone setzen oder entfernen
                 saveStateSnapshot();
                 boardState[r][c] = (boardState[r][c] === 1) ? 0 : 1;
                 lastTapTime = 0;
                 lastTapCellKey = null;
-                isDragging = false; // Verhindert versehentliches Wischen nach Doppelklick
+                isDragging = false; 
                 
                 triggerVibration();
                 renderBoard();
@@ -339,16 +337,15 @@
             lastTapTime = currentTime;
             lastTapCellKey = cellKey;
 
-            // Normaler Start für Wischvorgang / Einzeltap
             saveStateSnapshot();
             isDragging = true;
             lastTouchedCell = cell;
 
             const current = boardState[r][c];
             if (current === 2) {
-                dragTargetState = 0; // Kreuz entfernen
+                dragTargetState = 0; 
             } else {
-                dragTargetState = 2; // Kreuz setzen (Krone wird beim normalen Tippen/Wischen ignoriert)
+                dragTargetState = 2; 
             }
 
             if (current !== 1) {
@@ -370,7 +367,6 @@
             const r = parseInt(cell.dataset.row);
             const c = parseInt(cell.dataset.col);
 
-            // Königinnen (Zustand 1) beim Wischen niemals überschreiben
             if (boardState[r][c] !== 1 && boardState[r][c] !== dragTargetState) {
                 boardState[r][c] = dragTargetState;
                 triggerVibration();
