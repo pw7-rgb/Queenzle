@@ -129,7 +129,10 @@
         let isDragging = false;
         let dragTargetState = null;
         let lastTouchedCell = null;
-        let currentDragChanges = [];
+        
+        // Variablen für die Doppelklick-Erkennung
+        let lastTapTime = 0;
+        let lastTapCellKey = null;
 
         const gridEl = document.getElementById('grid');
         const sizeSelect = document.getElementById('sizeSelect');
@@ -313,22 +316,39 @@
             const yOffset = Math.abs(e.clientY - (rect.top + rect.height / 2));
             if (xOffset > rect.width * 0.45 || yOffset > rect.height * 0.45) return;
 
+            const r = parseInt(cell.dataset.row);
+            const c = parseInt(cell.dataset.col);
+            const cellKey = `${r},${c}`;
+            const currentTime = new Date().getTime();
+
+            // Doppelklick-Erkennung innerhalb von 300ms auf dasselbe Feld
+            if (cellKey === lastTapCellKey && (currentTime - lastTapTime) < 300) {
+                // Doppelklick erkannt -> Krone setzen oder entfernen
+                saveStateSnapshot();
+                boardState[r][c] = (boardState[r][c] === 1) ? 0 : 1;
+                lastTapTime = 0;
+                lastTapCellKey = null;
+                isDragging = false; // Verhindert versehentliches Wischen nach Doppelklick
+                
+                triggerVibration();
+                renderBoard();
+                checkGameStatus();
+                return;
+            }
+
+            lastTapTime = currentTime;
+            lastTapCellKey = cellKey;
+
+            // Normaler Start für Wischvorgang / Einzeltap
             saveStateSnapshot();
             isDragging = true;
             lastTouchedCell = cell;
-            currentDragChanges = [];
 
-            const r = parseInt(cell.dataset.row);
-            const c = parseInt(cell.dataset.col);
             const current = boardState[r][c];
-
-            // Bestimme die Aktion basierend auf dem ersten berührten Feld
             if (current === 2) {
                 dragTargetState = 0; // Kreuz entfernen
-            } else if (current === 1) {
-                dragTargetState = 2; // Auf Krone gewischt -> Kreuze setzen (Krone bleibt erhalten)
             } else {
-                dragTargetState = 2; // Leer -> Kreuze setzen
+                dragTargetState = 2; // Kreuz setzen (Krone wird beim normalen Tippen/Wischen ignoriert)
             }
 
             if (current !== 1) {
@@ -367,7 +387,7 @@
 
         undoBtn.addEventListener('click', () => {
             if (historyStack.length > 1) {
-                historyStack.pop(); // Aktuellen Zustand verwerfen
+                historyStack.pop(); 
                 boardState = historyStack[historyStack.length - 1].map(row => [...row]);
                 renderBoard();
                 checkGameStatus();
