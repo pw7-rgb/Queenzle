@@ -5,47 +5,53 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Queenzle Mobile</title>
     <style>
-        body {
-            font-family: system-ui, -apple-system, sans-serif;
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
             background-color: #0f172a;
             color: #f8fafc;
+            font-family: system-ui, -apple-system, sans-serif;
+            touch-action: none; /* Verhindert Standard-Scroll/Zoom-Gesten auf dem Spielfeld */
+        }
+        body {
             display: flex;
             flex-direction: column;
             align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-            margin: 0;
-            padding: 10px;
-            touch-action: manipulation;
+            justify-content: space-between;
+            padding: env(safe-area-inset-top, 10px) 10px env(safe-area-inset-bottom, 10px) 10px;
+            box-sizing: border-box;
         }
-        h1 { margin: 5px 0 15px 0; font-size: 1.4rem; color: #38bdf8; }
+        h1 { margin: 5px 0; font-size: 1.2rem; color: #38bdf8; }
         .controls {
             display: flex;
             gap: 8px;
-            margin-bottom: 15px;
+            margin-bottom: 5px;
             flex-wrap: wrap;
             justify-content: center;
         }
         select, button {
-            padding: 8px 12px;
+            padding: 6px 10px;
             border-radius: 6px;
             border: 1px solid #334155;
             background: #1e293b;
             color: #f8fafc;
-            font-size: 0.9rem;
+            font-size: 0.85rem;
             cursor: pointer;
         }
         button:hover { background: #334155; }
         .board-container {
             background: #1e293b;
-            padding: 8px;
+            padding: 6px;
             border-radius: 12px;
             box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
             width: 100%;
-            max-width: 420px;
+            max-width: min(90vw, 420px);
+            max-height: 65vh;
             display: flex;
             justify-content: center;
-            overflow: hidden;
+            align-items: center;
         }
         .grid {
             display: grid;
@@ -57,7 +63,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.3rem;
+            font-size: 1.2rem;
             font-weight: bold;
             user-select: none;
             cursor: pointer;
@@ -65,10 +71,10 @@
             transition: background 0.2s;
         }
         .status {
-            margin-top: 15px;
-            font-size: 0.95rem;
+            margin-bottom: 5px;
+            font-size: 0.9rem;
             font-weight: 500;
-            min-height: 1.5rem;
+            min-height: 1.2rem;
             text-align: center;
             padding: 0 10px;
         }
@@ -115,6 +121,8 @@
         let regions = [];
         let boardState = []; 
         let solution = [];
+        let isDragging = false;
+        let dragTargetState = null;
 
         const gridEl = document.getElementById('grid');
         const sizeSelect = document.getElementById('sizeSelect');
@@ -259,6 +267,9 @@
                 for (let c = 0; c < size; c++) {
                     const cell = document.createElement('div');
                     cell.className = 'cell';
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    
                     const colorIndex = regions[r][c] % COLORS.length;
                     cell.style.backgroundColor = COLORS[colorIndex];
                     cell.style.border = '1px solid rgba(0,0,0,0.15)';
@@ -266,22 +277,51 @@
                     if (boardState[r][c] === 1) cell.textContent = '👑';
                     if (boardState[r][c] === 2) cell.textContent = '❌';
 
-                    cell.addEventListener('click', () => handleCellClick(r, c));
                     gridEl.appendChild(cell);
                 }
             }
         }
 
-        function handleCellClick(r, c) {
-            // Neue Reihenfolge: 0 (Leer) -> 2 (Kreuz) -> 1 (Krone) -> 0 (Leer)
-            const current = boardState[r][c];
-            if (current === 0) boardState[r][c] = 2;      // 1x Klick: Kreuz
-            else if (current === 2) boardState[r][c] = 1; // 2x Klick: Krone
-            else boardState[r][c] = 0;                    // 3x Klick: Leer
+        // Drag & Touch Event-Listener für Wisch-Auskreuzen
+        gridEl.addEventListener('pointerdown', (e) => {
+            const cell = e.target.closest('.cell');
+            if (!cell) return;
+            isDragging = true;
+            const r = parseInt(cell.dataset.row);
+            const c = parseInt(cell.dataset.col);
             
+            // Bestimme den Ziel-Zustand basierend auf dem ersten Feld (Klick-Logik)
+            const current = boardState[r][c];
+            if (current === 0) dragTargetState = 2;      // Leer -> Kreuz
+            else if (current === 2) dragTargetState = 1; // Kreuz -> Krone
+            else dragTargetState = 0;                    // Krone -> Leer
+
+            boardState[r][c] = dragTargetState;
             renderBoard();
             checkGameStatus();
-        }
+        });
+
+        gridEl.addEventListener('pointermove', (e) => {
+            if (!isDragging) return;
+            const element = document.elementFromPoint(e.clientX, e.clientY);
+            const cell = element ? element.closest('.cell') : null;
+            if (!cell) return;
+            
+            const r = parseInt(cell.dataset.row);
+            const c = parseInt(cell.dataset.col);
+
+            // Beim Wischen wenden wir primär das Auskreuzen/Setzen an
+            if (boardState[r][c] !== dragTargetState) {
+                boardState[r][c] = dragTargetState;
+                renderBoard();
+                checkGameStatus();
+            }
+        });
+
+        window.addEventListener('pointerup', () => {
+            isDragging = false;
+            dragTargetState = null;
+        });
 
         function checkGameStatus() {
             let rowCounts = Array(size).fill(0);
@@ -292,7 +332,7 @@
 
             for (let r = 0; r < size; r++) {
                 for (let c = 0; c < size; c++) {
-                    if (boardState[r][c] === 1) { // Nur Königinnen werden gewertet
+                    if (boardState[r][c] === 1) { 
                         queenCoords.push({r, c});
                         rowCounts[r]++;
                         colCounts[c]++;
@@ -339,4 +379,3 @@
     </script>
 </body>
 </html>
-
