@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Queenzle Mobile</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 10px;
+            touch-action: manipulation;
+        }
+        h1 { margin: 5px 0 15px 0; font-size: 1.4rem; color: #38bdf8; }
+        .controls {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        select, button {
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid #334155;
+            background: #1e293b;
+            color: #f8fafc;
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+        button:hover { background: #334155; }
+        .board-container {
+            background: #1e293b;
+            padding: 8px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+            width: 100%;
+            max-width: 420px;
+            display: flex;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .grid {
+            display: grid;
+            gap: 2px;
+            width: 100%;
+        }
+        .cell {
+            aspect-ratio: 1 / 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            font-weight: bold;
+            user-select: none;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: background 0.2s;
+        }
+        .status {
+            margin-top: 15px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            min-height: 1.5rem;
+            text-align: center;
+            padding: 0 10px;
+        }
+        .win { color: #4ade80; }
+    </style>
+</head>
+<body>
+
+    <h1>Queenzle</h1>
+    
+    <div class="controls">
+        <div>
+            <select id="sizeSelect">
+                <option value="8">8x8</option>
+                <option value="9">9x9</option>
+                <option value="10" selected>10x10</option>
+                <option value="11">11x11</option>
+                <option value="12">12x12</option>
+            </select>
+        </div>
+        <div>
+            <select id="diffSelect">
+                <option value="easy">Leicht</option>
+                <option value="medium" selected>Mittel</option>
+                <option value="hard">Schwer</option>
+            </select>
+        </div>
+        <button id="newGameBtn">Neu</button>
+    </div>
+
+    <div class="board-container">
+        <div id="grid" class="grid"></div>
+    </div>
+
+    <div id="status" class="status">Generiere logisches Rätsel...</div>
+
+    <script>
+        const COLORS = [
+            '#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', 
+            '#ec4899', '#06b6d4', '#84cc16', '#f97316', '#6366f1', '#14b8a6', '#eab308'
+        ];
+
+        let size = 10;
+        let regions = [];
+        let boardState = []; 
+        let solution = [];
+
+        const gridEl = document.getElementById('grid');
+        const sizeSelect = document.getElementById('sizeSelect');
+        const diffSelect = document.getElementById('diffSelect');
+        const statusEl = document.getElementById('status');
+        const newGameBtn = document.getElementById('newGameBtn');
+
+        function initGame() {
+            size = parseInt(sizeSelect.value);
+            statusEl.textContent = "Generiere eindeutiges Rätsel...";
+            
+            setTimeout(() => {
+                let success = generateUniquePuzzle();
+                if(!success) {
+                    statusEl.textContent = "Versuch fehlgeschlagen, starte neu...";
+                    initGame();
+                    return;
+                }
+                renderBoard();
+                updateStatus();
+            }, 50);
+        }
+
+        function generateUniquePuzzle() {
+            const diff = diffSelect.value;
+            let maxAttempts = 100;
+
+            for(let attempt=0; attempt<maxAttempts; attempt++) {
+                let baseQueens = [];
+                if(!findBaseQueens(0, baseQueens)) continue;
+
+                let testRegions = Array(size).fill(0).map(() => Array(size).fill(-1));
+                let queue = [];
+                
+                baseQueens.forEach((col, row) => {
+                    testRegions[row][col] = row;
+                    queue.push({r: row, c: col, region: row});
+                });
+
+                while(queue.length > 0) {
+                    let index = diff === 'easy' ? 0 : Math.floor(Math.random() * queue.length);
+                    let curr = queue.splice(index, 1)[0];
+
+                    let neighbors = [
+                        {r: curr.r - 1, c: curr.c}, {r: curr.r + 1, c: curr.c},
+                        {r: curr.r, c: curr.c - 1}, {r: curr.r, c: curr.c + 1}
+                    ];
+
+                    if(diff === 'hard' && Math.random() > 0.3) {
+                        neighbors.push(
+                            {r: curr.r - 1, c: curr.c - 1}, {r: curr.r - 1, c: curr.c + 1},
+                            {r: curr.r + 1, c: curr.c - 1}, {r: curr.r + 1, c: curr.c + 1}
+                        );
+                    }
+                    neighbors.sort(() => Math.random() - 0.5);
+
+                    for(let n of neighbors) {
+                        if(n.r >= 0 && n.r < size && n.c >= 0 && n.c < size && testRegions[n.r][n.c] === -1) {
+                            testRegions[n.r][n.c] = curr.region;
+                            queue.push({r: n.r, c: n.c, region: curr.region});
+                        }
+                    }
+                }
+
+                for(let r=0; r<size; r++) {
+                    for(let c=0; c<size; c++) {
+                        if(testRegions[r][c] === -1) testRegions[r][c] = 0;
+                    }
+                }
+
+                let allSolutions = findAllSolutions(testRegions, 2);
+                
+                if(allSolutions.length === 1) {
+                    regions = testRegions;
+                    solution = allSolutions[0];
+                    boardState = Array(size).fill(0).map(() => Array(size).fill(0));
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function findBaseQueens(row, cols) {
+            if (row === size) return true;
+            let availableCols = [];
+            for (let c = 0; c < size; c++) availableCols.push(c);
+            availableCols.sort(() => Math.random() - 0.5);
+
+            for (let c of availableCols) {
+                if (isValidPlacement(row, c, cols)) {
+                    cols.push(c);
+                    if (findBaseQueens(row + 1, cols)) return true;
+                    cols.pop();
+                }
+            }
+            return false;
+        }
+
+        function isValidPlacement(row, col, cols) {
+            for (let r = 0; r < cols.length; r++) {
+                let c = cols[r];
+                if (c === col) return false;
+                if (Math.abs(row - r) <= 1 && Math.abs(col - c) <= 1) return false;
+            }
+            return true;
+        }
+
+        function findAllSolutions(regMap, limit = 2) {
+            let solutions = [];
+            
+            function backtrack(row, cols, usedRegions) {
+                if (solutions.length >= limit) return;
+                
+                if (row === size) {
+                    solutions.push([...cols]);
+                    return;
+                }
+
+                for (let c = 0; c < size; c++) {
+                    let regId = regMap[row][c];
+                    if (usedRegions.has(regId)) continue;
+
+                    if (isValidPlacement(row, c, cols)) {
+                        cols.push(c);
+                        usedRegions.add(regId);
+                        backtrack(row + 1, cols, usedRegions);
+                        usedRegions.delete(regId);
+                        cols.pop();
+                    }
+                }
+            }
+
+            backtrack(0, [], new Set());
+            return solutions;
+        }
+
+        function renderBoard() {
+            gridEl.innerHTML = '';
+            gridEl.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+
+            for (let r = 0; r < size; r++) {
+                for (let c = 0; c < size; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    const colorIndex = regions[r][c] % COLORS.length;
+                    cell.style.backgroundColor = COLORS[colorIndex];
+                    cell.style.border = '1px solid rgba(0,0,0,0.15)';
+
+                    if (boardState[r][c] === 1) cell.textContent = '👑';
+                    if (boardState[r][c] === 2) cell.textContent = '❌';
+
+                    cell.addEventListener('click', () => handleCellClick(r, c));
+                    gridEl.appendChild(cell);
+                }
+            }
+        }
+
+        function handleCellClick(r, c) {
+            // Neue Reihenfolge: 0 (Leer) -> 2 (Kreuz) -> 1 (Krone) -> 0 (Leer)
+            const current = boardState[r][c];
+            if (current === 0) boardState[r][c] = 2;      // 1x Klick: Kreuz
+            else if (current === 2) boardState[r][c] = 1; // 2x Klick: Krone
+            else boardState[r][c] = 0;                    // 3x Klick: Leer
+            
+            renderBoard();
+            checkGameStatus();
+        }
+
+        function checkGameStatus() {
+            let rowCounts = Array(size).fill(0);
+            let colCounts = Array(size).fill(0);
+            let regionCounts = Array(size).fill(0);
+            let queenCoords = [];
+            let hasError = false;
+
+            for (let r = 0; r < size; r++) {
+                for (let c = 0; c < size; c++) {
+                    if (boardState[r][c] === 1) { // Nur Königinnen werden gewertet
+                        queenCoords.push({r, c});
+                        rowCounts[r]++;
+                        colCounts[c]++;
+                        regionCounts[regions[r][c]]++;
+                    }
+                }
+            }
+
+            for (let i = 0; i < queenCoords.length; i++) {
+                for (let j = i + 1; j < queenCoords.length; j++) {
+                    let q1 = queenCoords[i];
+                    let q2 = queenCoords[j];
+                    if (Math.abs(q1.r - q2.r) <= 1 && Math.abs(q1.c - q2.c) <= 1) {
+                        hasError = true;
+                    }
+                }
+            }
+
+            if (rowCounts.some(cnt => cnt > 1) || colCounts.some(cnt => cnt > 1) || regionCounts.some(cnt => cnt > 1)) {
+                hasError = true;
+            }
+
+            let totalQueens = queenCoords.length;
+            if (totalQueens === size && !hasError) {
+                statusEl.textContent = '🎉 Perfekt gelöst!';
+                statusEl.className = 'status win';
+            } else if (hasError) {
+                statusEl.textContent = '⚠️ Regelverstoß: Berührung oder Doppelbelegung!';
+                statusEl.className = 'status';
+            } else {
+                statusEl.textContent = `Königinnen: ${totalQueens} / ${size}`;
+                statusEl.className = 'status';
+            }
+        }
+
+        function updateStatus() {
+            statusEl.textContent = `Platziere ${size} Königinnen`;
+            statusEl.className = 'status';
+        }
+
+        newGameBtn.addEventListener('click', initGame);
+
+        initGame();
+    </script>
+</body>
+</html>
+
