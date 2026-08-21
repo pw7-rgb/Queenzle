@@ -69,7 +69,6 @@
             cursor: pointer;
             border-radius: 4px;
             transition: background 0.2s;
-            /* Starker Kontrast-Schatten, damit Symbole auf Pastellfarben perfekt lesbar sind */
             text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7), 0 0 2px rgba(0, 0, 0, 0.5);
         }
         .status {
@@ -104,6 +103,7 @@
                 <option value="hard">Schwer</option>
             </select>
         </div>
+        <button id="undoBtn">Zurück</button>
         <button id="newGameBtn">Neu</button>
     </div>
 
@@ -114,40 +114,39 @@
     <div id="status" class="status">Generiere logisches Rätsel...</div>
 
     <script>
-        // Weichere Pastellfarben für die Regionen
         const COLORS = [
-            '#fca5a5', // Soft Rose
-            '#93c5fd', // Soft Blue
-            '#86efac', // Soft Green
-            '#fde047', // Soft Yellow
-            '#c4b5fd', // Soft Purple
-            '#f472b6', // Soft Pink
-            '#67e8f9', // Soft Cyan
-            '#bef264', // Soft Lime
-            '#fdba74', // Soft Orange
-            '#a5b4fc', // Soft Indigo
-            '#5eead4', // Soft Teal
-            '#facc15'  // Soft Amber
+            '#fca5a5', '#93c5fd', '#86efac', '#fde047', 
+            '#c4b5fd', '#f472b6', '#67e8f9', '#bef264', 
+            '#fdba74', '#a5b4fc', '#5eead4', '#facc15'
         ];
 
         let size = 10;
         let regions = [];
         let boardState = []; 
         let solution = [];
+        let historyStack = [];
+
         let isDragging = false;
         let dragTargetState = null;
         let lastTouchedCell = null;
+        let currentDragChanges = [];
 
         const gridEl = document.getElementById('grid');
         const sizeSelect = document.getElementById('sizeSelect');
         const diffSelect = document.getElementById('diffSelect');
         const statusEl = document.getElementById('status');
         const newGameBtn = document.getElementById('newGameBtn');
+        const undoBtn = document.getElementById('undoBtn');
 
         function triggerVibration() {
             if ("vibrate" in navigator) {
                 navigator.vibrate(15);
             }
+        }
+
+        function saveStateSnapshot() {
+            historyStack.push(boardState.map(row => [...row]));
+            if (historyStack.length > 50) historyStack.shift();
         }
 
         function initGame() {
@@ -161,6 +160,8 @@
                     initGame();
                     return;
                 }
+                historyStack = [];
+                saveStateSnapshot();
                 renderBoard();
                 updateStatus();
             }, 50);
@@ -312,17 +313,28 @@
             const yOffset = Math.abs(e.clientY - (rect.top + rect.height / 2));
             if (xOffset > rect.width * 0.45 || yOffset > rect.height * 0.45) return;
 
+            saveStateSnapshot();
             isDragging = true;
             lastTouchedCell = cell;
+            currentDragChanges = [];
+
             const r = parseInt(cell.dataset.row);
             const c = parseInt(cell.dataset.col);
-            
             const current = boardState[r][c];
-            if (current === 0) dragTargetState = 2;      
-            else if (current === 2) dragTargetState = 1; 
-            else dragTargetState = 0;                    
 
-            boardState[r][c] = dragTargetState;
+            // Bestimme die Aktion basierend auf dem ersten berührten Feld
+            if (current === 2) {
+                dragTargetState = 0; // Kreuz entfernen
+            } else if (current === 1) {
+                dragTargetState = 2; // Auf Krone gewischt -> Kreuze setzen (Krone bleibt erhalten)
+            } else {
+                dragTargetState = 2; // Leer -> Kreuze setzen
+            }
+
+            if (current !== 1) {
+                boardState[r][c] = dragTargetState;
+            }
+            
             triggerVibration();
             renderBoard();
             checkGameStatus();
@@ -338,6 +350,7 @@
             const r = parseInt(cell.dataset.row);
             const c = parseInt(cell.dataset.col);
 
+            // Königinnen (Zustand 1) beim Wischen niemals überschreiben
             if (boardState[r][c] !== 1 && boardState[r][c] !== dragTargetState) {
                 boardState[r][c] = dragTargetState;
                 triggerVibration();
@@ -350,6 +363,16 @@
             isDragging = false;
             dragTargetState = null;
             lastTouchedCell = null;
+        });
+
+        undoBtn.addEventListener('click', () => {
+            if (historyStack.length > 1) {
+                historyStack.pop(); // Aktuellen Zustand verwerfen
+                boardState = historyStack[historyStack.length - 1].map(row => [...row]);
+                renderBoard();
+                checkGameStatus();
+                triggerVibration();
+            }
         });
 
         function checkGameStatus() {
