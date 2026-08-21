@@ -155,7 +155,7 @@
 
         function generateUniquePuzzle() {
             const diff = diffSelect.value;
-            let maxAttempts = 100;
+            let maxAttempts = 150;
 
             for(let attempt=0; attempt<maxAttempts; attempt++) {
                 let baseQueens = [];
@@ -170,7 +170,9 @@
                 });
 
                 while(queue.length > 0) {
-                    let index = diff === 'easy' ? 0 : Math.floor(Math.random() * queue.length);
+                    // Erhöhte Verwinklung je nach Schwierigkeitsgrad
+                    let randomChance = diff === 'easy' ? 0.1 : (diff === 'medium' ? 0.4 : 0.75);
+                    let index = Math.random() < randomChance ? Math.floor(Math.random() * queue.length) : 0;
                     let curr = queue.splice(index, 1)[0];
 
                     let neighbors = [
@@ -178,7 +180,8 @@
                         {r: curr.r, c: curr.c - 1}, {r: curr.r, c: curr.c + 1}
                     ];
 
-                    if(diff === 'hard' && Math.random() > 0.3) {
+                    // Bei schwererem Modus deutlich mehr diagonale und chaotische Ausbreitung für knifflige Schnittpunkte
+                    if(diff !== 'easy' && Math.random() > (diff === 'hard' ? 0.2 : 0.5)) {
                         neighbors.push(
                             {r: curr.r - 1, c: curr.c - 1}, {r: curr.r - 1, c: curr.c + 1},
                             {r: curr.r + 1, c: curr.c - 1}, {r: curr.r + 1, c: curr.c + 1}
@@ -289,12 +292,10 @@
             }
         }
 
-        // Erweiterte Drag & Touch Steuerung mit Zentrier-Prüfung und Königinnen-Schutz
         gridEl.addEventListener('pointerdown', (e) => {
             const cell = e.target.closest('.cell');
             if (!cell) return;
 
-            // Prüfen, ob der Touch nah genug am Zentrum des Feldes liegt (verhindert Fehltreffer am Rand)
             const rect = cell.getBoundingClientRect();
             const xOffset = Math.abs(e.clientX - (rect.left + rect.width / 2));
             const yOffset = Math.abs(e.clientY - (rect.top + rect.height / 2));
@@ -326,7 +327,6 @@
             const r = parseInt(cell.dataset.row);
             const c = parseInt(cell.dataset.col);
 
-            // Königinnen (Zustand 1) beim Wischen NICHT überschreiben
             if (boardState[r][c] !== 1 && boardState[r][c] !== dragTargetState) {
                 boardState[r][c] = dragTargetState;
                 triggerVibration();
